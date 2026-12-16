@@ -1,22 +1,54 @@
-pipeline {
+pipeline{
+ environment {
+        registry = "agray998/vatcal"
+        registryCredentials = "dockerhub_id"
+        dockerImage = ""
+    }
     agent any
-    stages {
-        stage('Checkout') {
-            steps {
-                git url: 'https://github.com/bryanlcf/vat-calculator.git', branch: 'main'
+        stages {
+            stage('Build Docker Image') {
+                steps{
+                    script {
+                        dockerImage = docker.build(registry)
+                    }
+                }
+            }
+
+            stage('Scan with Grype') {
+               steps {
+                   grype scanDest: "docker:${registry}:${BUILD_NUMBER}", repName: "scanResult.txt", autoInstall: true
+               }
+            }
+
+            stage("Push to Docker Hub") {
+                steps {
+                    script {
+                        docker.withRegistry('', registryCredentials) {
+                            dockerImage.push("${env.BUILD_NUMBER}")
+                            dockerImage.push("latest")
+                        }
+                    }
+                }
+            }
+
+            stage("Clean up") {
+                steps {
+                    script {
+                        sh 'docker image prune --all --force --filter "until=48h"'
+                    }
+                }
             }
         }
-        stage('Build') {
-            steps {
-                sh 'npm install'
-                sh 'npm run build'
-            }
-        }
-        stage('Archive') {
-            steps {
-                sh 'tar -czf build.tar.gz build'
-                archiveArtifacts artifacts: 'build.tar.gz'
-            }
+        post {
+        always {
+            recordIssues(
+                qualityGates: [
+                    [criticality: 'FAILURE', integerThreshold: 30, threshold: 30.0, type: 'TOTAL_HIGH'], 
+                    [criticality: 'FAILURE', integerThreshold: 5, threshold: 5.0, type: 'NEW']
+                    ], 
+                    sourceCodeRetention: 'LAST_BUILD', 
+                    tools: [grype()]
+            )
         }
     }
 }
