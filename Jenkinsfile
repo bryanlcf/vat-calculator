@@ -39,9 +39,7 @@ pipeline {
         }
         stage('Deploy to Kubernetes') {
             steps {
-stage('Deploy to Kubernetes') {
-    steps {
-        sh '''
+         sh '''
             export KUBECONFIG=/mnt/k3s/jenkins-config
 
             kubectl get nodes
