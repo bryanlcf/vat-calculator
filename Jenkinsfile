@@ -39,11 +39,21 @@ pipeline {
         }
         stage('Deploy to Kubernetes') {
             steps {
-                sh 'cp -u /mnt/k3s/config config.yaml'
-                sh 'kubectl apply -f kubernetes/deploy.yml'
-                sh 'kubectl apply -f kubernetes/service.yml'
+stage('Deploy to Kubernetes') {
+    steps {
+        sh '''
+            export KUBECONFIG=/mnt/k3s/jenkins-config
+
+            kubectl get nodes
+
+            kubectl apply -f kubernetes/deploy.yml
+
+            kubectl apply -f kubernetes/service.yml
+
+            kubectl rollout status deployment/vatcalc --timeout=180s
+        '''
             }
-        }
+        }                
     }
 }
 
