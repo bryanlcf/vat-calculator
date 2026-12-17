@@ -1,11 +1,11 @@
 pipeline {
     agent any
     environment {
-        awsCreds            = 'aws_credentials'
         dockerCreds         = credentials('dockerhub_login') // exposes dockerCreds_USR / dockerCreds_PSW
         registry            = "${dockerCreds_USR}/vatcal"
         registryCredentials = "dockerhub_login"
-        dockerImage         = "" // set later
+        dockerImage         = ""
+        KUBECONFIG          = "config.yaml"
     }
     stages {
         stage('Run Tests') {
@@ -33,21 +33,17 @@ pipeline {
         }
         stage('Clean Up') {
             steps {
+                // ensure that we don't accrue too many out-of-date images
                 sh "docker image prune --all --force --filter 'until=48h'"
             }
         }
-        stage('Provision Server') {
+        stage('Deploy to Kubernetes') {
             steps {
-                script {
-                    withCredentials([file(credentialsId: awsCreds, variable: 'AWS_CREDENTIALS')]) {
-                        sh 'rm -f credentials || true'
-                        sh 'ln -s "$AWS_CREDENTIALS" credentials'
-                        sh 'echo \'creds_file = "credentials"\' >> terraform.tfvars' 
-                        sh 'terraform init'
-                        sh 'terraform apply --auto-approve'
-                    }
-                }
+                sh 'cp -u /mnt/k3s/config config.yaml'
+                sh 'kubectl apply -f kubernetes/deploy.yml'
+                sh 'kubectl apply -f kubernetes/service.yml'
             }
         }
     }
 }
+
