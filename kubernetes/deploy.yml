@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: vatcalc
-          image: [dockerhub_id]/vatcal:latest
+          image: bryanlcf1125/vatcal:latest
           imagePullPolicy: Always
           resources:
             requests:
